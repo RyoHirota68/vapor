@@ -1,0 +1,56 @@
+name: xcmutate verify verdicts by hand
+on:
+  push:
+    branches: [xcmutate-dogfood]
+    paths: [.github/xcmutate-verify.tsv, .github/workflows/xcmutate-verify.yml]
+permissions:
+  contents: read
+env:
+  XCMUTATE_SHA: 3518a5a6f7afd4cfe0469604a69a47d0d9150525
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Read the settings
+        shell: bash
+        run: cat .github/xcmutate-dogfood.env >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xcmutate/.build
+          key: xcmutate-linux-${{ env.XCMUTATE_SHA }}
+      - name: Build xcmutate main from source
+        shell: bash
+        run: |
+          set -eo pipefail
+          T="$RUNNER_TEMP/xcmutate"
+          if [ ! -d "$T/.git" ]; then mkdir -p "$T" && cd "$T" && git init -q && git remote add origin https://github.com/RyoHirota68/xcmutate.git; fi
+          cd "$T" && git fetch -q --depth 1 origin "$XCMUTATE_SHA" && git checkout -q FETCH_HEAD
+          swift build -c release --product xcmutate 2>&1 | tail -3
+          echo "$T/.build/release" >> "$GITHUB_PATH"
+      - name: Each mutant written into the source, then the tests
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          # shellcheck disable=SC2086
+          t() { timeout 900 swift test --parallel $VERIFY_TEST_ARGS > /tmp/last.log 2>&1; }
+          swift build --build-tests $VERIFY_BUILD_ARGS 2>&1 | tail -2
+          t && echo "without mutants: pass" || { echo "without mutants: FAIL"; tail -20 /tmp/last.log; }
+          n=0
+          while IFS=$'\t' read -r verdict key; do
+            n=$((n+1)); file="${key%%::*}"
+            xcmutate apply "$key" > /tmp/apply.log 2>&1 || { echo "$verdict | apply failed | $key"; cat /tmp/apply.log; continue; }
+            git diff --stat | tail -1
+            if t; then got=pass; else st=$?; got="fail($st)"; grep -m3 -E "error:|✘ Test [a-zA-Z\"]|signal|Fatal error|crashed" /tmp/last.log | cut -c1-240; fi
+            cp /tmp/last.log "$RUNNER_TEMP/out/verify-$n.log"
+            echo "RESULT $verdict -> $got | $key"
+            git checkout -q -- "$file"
+          done < .github/xcmutate-verify.tsv
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: verify-logs
+          path: ${{ runner.temp }}/out
