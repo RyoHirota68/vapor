@@ -1,0 +1,99 @@
+name: xcmutate dogfood (init, then run)
+on:
+  push:
+    branches: [xcmutate-dogfood]
+    paths: [.github/xcmutate-dogfood.env, .github/workflows/xcmutate-dogfood.yml]
+permissions:
+  contents: read
+concurrency:
+  group: xcmutate-dogfood
+  cancel-in-progress: true
+env:
+  # xcmutate main, built from source (the commit after 0.21.0 that this run tests).
+  XCMUTATE_SHA: 3518a5a6f7afd4cfe0469604a69a47d0d9150525
+jobs:
+  dogfood:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            runs-on: ubuntu-latest
+            container: swift:6.4
+          - os: macos
+            runs-on: xcode-27
+            container: ""
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.runs-on }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Read the settings
+        shell: bash
+        run: cat .github/xcmutate-dogfood.env >> "$GITHUB_ENV"; cat .github/xcmutate-dogfood.env
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xcmutate/.build
+          key: xcmutate-${{ matrix.os }}-${{ env.XCMUTATE_SHA }}
+      - name: Build xcmutate main from source
+        shell: bash
+        run: |
+          set -eo pipefail
+          T="$RUNNER_TEMP/xcmutate"
+          if [ ! -d "$T/.git" ]; then
+            mkdir -p "$T" && cd "$T" && git init -q && git remote add origin https://github.com/RyoHirota68/xcmutate.git
+          fi
+          cd "$T" && git fetch -q --depth 1 origin "$XCMUTATE_SHA" && git checkout -q FETCH_HEAD
+          swift --version
+          swift build -c release --product xcmutate 2>&1 | tail -3
+          echo "$T/.build/release" >> "$GITHUB_PATH"
+          "$T/.build/release/xcmutate" --version
+      - name: xcmutate init
+        shell: bash
+        run: |
+          set -o pipefail
+          [ "${{ matrix.os }}" = macos ] && xcodebuild -version
+          mkdir -p "$RUNNER_TEMP/out"
+          start=$(date +%s)
+          # shellcheck disable=SC2086
+          xcmutate init --yes --path "$DOGFOOD_PATH" $INIT_ARGS 2>&1 | tee "$RUNNER_TEMP/out/init.log"
+          st=${PIPESTATUS[0]}
+          echo "init: exit $st, $(( $(date +%s) - start )) s" | tee -a "$RUNNER_TEMP/out/init.log"
+          cp xcmutate.yml "$RUNNER_TEMP/out/" 2>/dev/null && cat xcmutate.yml
+          exit $st
+      - name: xcmutate run
+        shell: bash
+        run: |
+          set -o pipefail
+          O="$RUNNER_TEMP/out"
+          start=$(date +%s)
+          # The file that init wrote is not committed; run reads it from the checkout.
+          # shellcheck disable=SC2086
+          xcmutate run --profile "$RUN_PROFILE" --work-dir "$RUNNER_TEMP/xcmutate-work" $RUN_ARGS \
+            --report json:"$O/mutation.json" --report markdown:"$O/mutation.md" --report html:"$O/mutation.html" \
+            --report text:"$O/mutation.txt" --report github:- --progress-file "$O/progress.jsonl" \
+            $DOGFOOD_FILES 2>&1 | tee "$O/run.log"
+          st=${PIPESTATUS[0]}
+          echo "run: exit $st, $(( $(date +%s) - start )) s" | tee -a "$O/run.log"
+          cat "$O/mutation.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit $st
+      - name: Collect the logs
+        if: always()
+        shell: bash
+        run: |
+          O="$RUNNER_TEMP/out"; mkdir -p "$O"
+          W="$RUNNER_TEMP/xcmutate-work"
+          cp -R "$W/logs" "$O/run-logs" 2>/dev/null || true
+          cp -R "$W/journal" "$O/journal" 2>/dev/null || true
+          ls "$W" > "$O/workdir.txt" 2>&1 || true
+          git status --porcelain --ignored | head -50 > "$O/checkout-status.txt"
+          ls -la "$O"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: xcmutate-${{ matrix.os }}
+          path: ${{ runner.temp }}/out
