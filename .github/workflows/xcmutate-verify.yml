@@ -44,7 +44,7 @@ jobs:
             n=$((n+1)); file="${key%%::*}"
             xcmutate apply "$key" > /tmp/apply.log 2>&1 || { echo "$verdict | apply failed | $key"; cat /tmp/apply.log; continue; }
             git diff --stat | tail -1
-            if t; then got=pass; else st=$?; got="fail($st)"; grep -m3 -E "error:|✘ Test [a-zA-Z\"]|signal|Fatal error|crashed" /tmp/last.log | cut -c1-240; fi
+            if t; then got=pass; else st=$?; got="fail($st)"; grep -m3 -E "error:|✘ Test [a-zA-Z\"]|signal|Fatal error|crashed" /tmp/last.log | cut -c1-240 || true; echo "  exit status $st; last lines:"; tail -4 /tmp/last.log | cut -c1-240; fi
             cp /tmp/last.log "$RUNNER_TEMP/out/verify-$n.log"
             echo "RESULT $verdict -> $got | $key"
             git checkout -q -- "$file"

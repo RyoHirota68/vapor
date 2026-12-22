@@ -1,16 +1,2 @@
-Survived	Sources/Vapor/URLEncodedForm/URLEncodedFormDecoder.swift::URLEncodedFormDecoder.decode(_:from:headers:userInfo:)::guard-removal::f992cecd187bc57a
-Survived	Sources/Vapor/URLEncodedForm/URLEncodedFormParser.swift::URLEncodedFormParser.parseKey(key:)::guard-removal::f23dc57349a8b9c8
-Survived	Sources/Vapor/URLEncodedForm/URLEncodedFormData.swift::URLEncodedFormData.set(value:forPath:recursionDepth:)::boundary::9ee8200c90814135
-Survived	Sources/Vapor/URLEncodedForm/URLEncodedFormEncoder.swift::URLEncodedFormEncoder.encode(_:userInfo:)::negation-removal::cfcc9121bcbfe82e
-Survived	Sources/Vapor/URLEncodedForm/URLEncodedFormSerializer.swift::extension String.urlEncoded(codingPath:)::side-effect-removal::c047f2a4ebe03ec1
-Survived	Sources/Vapor/URLEncodedForm/URLQueryFragmentConvertible.swift::extension Bool.init?(urlQueryFragmentValue:)::normalization-removal::566ca0b1b0962447
-Survived	Sources/Vapor/URLEncodedForm/URLEncodedFormEncoder.swift::URLEncodedFormEncoder.encode(_:userInfo:)::condition-constant::20922041187cb707
-Killed	Sources/Vapor/URLEncodedForm/URLEncodedFormSerializer.swift::URLEncodedFormSerializer.serialize(_:codingPath:)::side-effect-removal::2356ba422772e0f1
-Killed	Sources/Vapor/URLEncodedForm/URLEncodedFormEncoder.swift::_Encoder.UnkeyedContainer.encode(_:)::side-effect-removal::b9c1db9a64ad7179
-Killed	Sources/Vapor/URLEncodedForm/URLEncodedFormDecoder.swift::_Decoder.UnkeyedContainer.init(data:codingPath:configuration:)::logical-connector::876dcd3c1847814e
-Killed	Sources/Vapor/URLEncodedForm/URLEncodedFormDecoder.swift::_Decoder.KeyedContainer.contains(_:)::equality-flip::3cb6435a4c7caeb9
-Crash	Sources/Vapor/URLEncodedForm/URLEncodedFormDecoder.swift::_Decoder.UnkeyedContainer.init(data:codingPath:configuration:)::logical-connector::7a6968a90e76ca07
-Crash	Sources/Vapor/URLEncodedForm/URLEncodedFormData.swift::URLEncodedFormData.allChildKeysAreSequentialIntegers::negation-removal::d410535f6772362f
-Crash	Sources/Vapor/URLEncodedForm/URLEncodedFormSerializer.swift::extension Array.toURLEncodedKey()::condition-constant::7966e8cca6524068
 RunnerError	Sources/Vapor/URLEncodedForm/URLEncodedFormData.swift::URLEncodedFormData.set(value:forPath:recursionDepth:)::guard-removal::2d196f656c0f24a9
 NotReached	Sources/Vapor/URLEncodedForm/URLEncodedFormDecoder.swift::_Decoder.UnkeyedContainer.superDecoder()::ternary-swap::750ba2c86c7f37f9
